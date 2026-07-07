@@ -47,6 +47,18 @@ def test_no_target_ever_returns_full_frame():
     assert out == full_frame_rect(FRAME_W, FRAME_H, 16 / 9)
 
 
+def test_alpha_restored_after_wide_return():
+    e = make_engine(hold_sec=2.0, wide_alpha=0.05)
+    target = Rect(900, 400, 120, 280)
+    e.update(target, FRAME_W, FRAME_H, now=0.0)
+    for i in range(10):  # 소실 → 와이드 복귀 경로 (wide_alpha/dz=0 사용)
+        e.update(None, FRAME_W, FRAME_H, now=3.0 + i * 0.033)
+    # 대상 재등장 → 다음 프레임부터 원래 속도(alpha)로 복원되어야 함
+    e.update(target, FRAME_W, FRAME_H, now=4.0)
+    assert e._smoother.alpha == e.params.alpha
+    assert e._smoother.dead_zone == e.params.dead_zone
+
+
 def test_handoff_from_manual_smooths_from_given_rect():
     e = make_engine()
     target = Rect(900, 400, 120, 280)
