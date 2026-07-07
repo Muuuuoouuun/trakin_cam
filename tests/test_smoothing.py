@@ -43,6 +43,16 @@ def test_converges_to_desired_after_many_updates():
     assert abs(out.y - far.y) < 1.0
 
 
+def test_creeping_target_is_still_tracked_over_time():
+    s = make_smoother(alpha=0.3, dead_zone=0.02)  # dz = 38.4px
+    s.update(Rect(0, 100, 640, 360), FRAME_W, FRAME_H)
+    out = None
+    for i in range(1, 121):  # 10px씩 총 1200px 이동
+        out = s.update(Rect(10.0 * i, 100, 640, 360), FRAME_W, FRAME_H)
+    # 데드존 양자화만큼 뒤처질 수는 있어도 계속 따라가야 함
+    assert out.x > 1000
+
+
 def test_reset_snaps_next_update():
     s = make_smoother()
     s.update(Rect(0, 0, 640, 360), FRAME_W, FRAME_H)

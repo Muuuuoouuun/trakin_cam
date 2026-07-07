@@ -4,10 +4,17 @@ from trackincam.framing.geometry import Rect, clamp_rect
 
 class Smoother:
     def __init__(self, alpha: float = 0.2, dead_zone: float = 0.02):
-        self.alpha = alpha          # 0~1, 클수록 빨리 따라감 ("따라가는 속도")
+        # alpha: 0~1, 클수록 빨리 따라감 ("따라가는 속도").
+        # 스무딩은 update 호출(프레임) 단위로 적용되므로 체감 속도는 fps에 비례한다.
+        self.alpha = alpha
         self.dead_zone = dead_zone  # 프레임 너비 대비 비율
         self._current: Rect | None = None
         self._target: Rect | None = None
+
+    @property
+    def current(self) -> Rect | None:
+        """현재 스무딩 상태 (아직 update 전이면 None)."""
+        return self._current
 
     def reset(self) -> None:
         self._current = None
@@ -19,6 +26,10 @@ class Smoother:
         self._target = rect
 
     def update(self, desired: Rect, frame_w: float, frame_h: float) -> Rect:
+        """desired는 유한(finite) 값이어야 한다.
+
+        호출자는 crop_for_target/full_frame_rect를 거친 사각형을 넘기므로 보장됨.
+        """
         cur = self._current
         if cur is None:
             self._current = desired
