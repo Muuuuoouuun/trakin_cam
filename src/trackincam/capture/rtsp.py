@@ -31,6 +31,10 @@ class RtspCamera:
         if self._thread is not None:
             self._thread.join(timeout=3.0)
 
+    def detach(self) -> None:
+        """join 없이 정지 — GUI 스레드에서 호출해도 블로킹 없음 (죽은 RTSP 대비)."""
+        self._running = False
+
     def _run(self) -> None:
         while self._running:
             cap = self._cap_factory(self.url)

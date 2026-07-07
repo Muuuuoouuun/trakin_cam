@@ -140,7 +140,8 @@ class MainWindow(QtWidgets.QMainWindow):
             self.pipeline.stop()
             self.pipeline = None
         if self.source is not None:
-            self.source.stop()
+            # stop()의 join은 죽은 소스에서 GUI를 최대 3초 얼림 — detach로 즉시 분리
+            self.source.detach()
             self.source = None
 
     def _connect_camera(self, camera: str) -> None:
@@ -283,6 +284,10 @@ class MainWindow(QtWidgets.QMainWindow):
         save_dir = Path(self.settings.save_dir) if self.settings.save_dir \
             else default_save_dir()
         path = save_dir / f"trackincam_{stamp}.mp4"
+        n = 1
+        while path.exists():  # 1초 내 재시작 시 직전 파일 덮어쓰기 방지
+            path = save_dir / f"trackincam_{stamp}_{n}.mp4"
+            n += 1
         w, h = self.controls.out_size
         try:
             rec = Recorder(path, w, h, fps=self.controls.fps)

@@ -49,6 +49,11 @@ class UsbCamera:
         if self._thread is not None:
             self._thread.join(timeout=3.0)
 
+    def detach(self) -> None:
+        """join 없이 정지 — GUI 스레드에서 호출해도 블로킹 없음.
+        데몬 스레드는 현재 read()가 끝나면 종료 (교체 시 새 객체를 쓰므로 안전)."""
+        self._running = False
+
     def _run(self) -> None:
         cap = cv2.VideoCapture(self.index, _default_backend())
         if self.width:
