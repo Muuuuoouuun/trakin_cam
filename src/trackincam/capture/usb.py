@@ -43,6 +43,8 @@ class UsbCamera:
         self._thread.start()
 
     def stop(self) -> None:
+        # cap.read() 블로킹 시 join이 타임아웃될 수 있음 — 카메라 교체는 항상
+        # 새 객체를 만들므로(낡은 스레드의 put은 죽은 슬롯으로 감) 안전.
         self._running = False
         if self._thread is not None:
             self._thread.join(timeout=3.0)

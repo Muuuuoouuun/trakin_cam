@@ -25,6 +25,8 @@ class RtspCamera:
         self._thread.start()
 
     def stop(self) -> None:
+        # cap.read()가 죽은 스트림에서 블로킹되면 join이 타임아웃될 수 있음 —
+        # 데몬 스레드는 앱 종료 시 정리되며, 카메라 교체는 항상 새 객체를 생성하므로 안전.
         self._running = False
         if self._thread is not None:
             self._thread.join(timeout=3.0)
@@ -45,6 +47,7 @@ class RtspCamera:
                     failures += 1
                     if failures > self.max_failures:
                         break  # 재연결
+                    time.sleep(0.01)  # read()가 즉시 False를 주는 소스에서 핫스핀 방지
                     continue
                 failures = 0
                 self.latest.put(frame)
