@@ -71,3 +71,26 @@ def test_reappearance_of_selected_id_resumes():
     out = t.update([det(1, 300, 200)])
     assert out == Rect(300, 200, 100, 250)
     assert not t.is_lost
+
+
+def test_auto_selected_target_reacquires_after_id_churn():
+    # 자동 선택된 대상이 나갔다가 '새 id'로 재등장(ByteTrack id churn) → 자동 재획득
+    t = TargetTracker(grace_updates=2)
+    t.update([det(1, 100, 100)])
+    for _ in range(3):
+        t.update([])  # grace 초과 → 자동 선택은 잠금 해제
+    out = t.update([det(99, 500, 300)])
+    assert out == Rect(500, 300, 100, 250)
+    assert t.selected_id == 99
+
+
+def test_pinned_target_stays_locked_after_id_churn():
+    # 클릭으로 고정한 대상은 소실돼도 다른 사람에게 점프하지 않음
+    t = TargetTracker(grace_updates=2)
+    t.update([det(1, 100, 100), det(2, 500, 100, w=150, h=400)])
+    assert t.select_at(150, 200) == 1  # id=1 고정
+    for _ in range(4):
+        out = t.update([det(2, 500, 100, w=150, h=400)])  # id=1 계속 미검출
+    assert out is None
+    assert t.selected_id == 1
+    assert t.is_lost
