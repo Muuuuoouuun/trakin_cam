@@ -44,5 +44,18 @@ class AppSettings:
             return cls()
         if not isinstance(raw, dict):
             return cls()  # JSON은 유효하지만 형태가 다름 (예: 리스트) → 기본값
-        known = {f.name for f in dataclasses.fields(cls)}
-        return cls(**{k: v for k, v in raw.items() if k in known})
+        # 손으로 편집 가능한 파일이므로 필드별 타입 검증 — 틀린 값만 기본값으로
+        defaults = cls()
+        clean = {}
+        for f in dataclasses.fields(cls):
+            if f.name not in raw:
+                continue
+            v = raw[f.name]
+            want = type(getattr(defaults, f.name))
+            if isinstance(v, bool) and want is not bool:
+                continue  # JSON true/false는 숫자 필드에 안 받음
+            if want is float and isinstance(v, int):
+                v = float(v)
+            if isinstance(v, want):
+                clean[f.name] = v
+        return cls(**clean)
