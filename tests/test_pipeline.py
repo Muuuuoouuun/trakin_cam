@@ -97,3 +97,49 @@ def test_sink_swap_returns_old_sink():
     assert p.set_recorder(None) is b
     assert p.set_virtualcam(a) is None
     assert p.set_virtualcam(None) is a
+
+
+def test_enter_manual_does_not_touch_engine():
+    # 엔진은 워커 스레드 전용 — GUI 스레드의 enter_manual이 건드리면 경합
+    p, source = make_pipeline(lambda payload: None)
+    p._frame_size = (W, H)  # 프레임을 이미 본 상태 (엔진 호출 경로 유도)
+    calls = []
+    p.engine.update = lambda *a, **k: calls.append(1)
+    p.enter_manual()
+    assert calls == []
+    assert p.manual is not None
+
+
+def test_exit_manual_snap_applied_by_worker_thread():
+    # 해제 시 엔진 snap은 GUI가 아니라 워커가 다음 프레임에 적용해야 함
+    p, source = make_pipeline(lambda payload: None)
+    snaps = []
+    original = p.engine.snap_to
+    p.engine.snap_to = lambda r: (snaps.append(1), original(r))
+    p._frame_size = (W, H)
+    p.enter_manual()
+    p.exit_manual()
+    assert snaps == []  # GUI 스레드(여기)에서는 아직 적용 안 됨
+    p.start()
+    source.latest.put(np.zeros((H, W, 3), dtype=np.uint8))
+    time.sleep(0.1)
+    p.stop()
+    assert snaps  # 워커가 적용함
+
+
+def test_enter_manual_seeds_from_last_crop():
+    from trackincam.tracking.types import Detection
+
+    results = []
+    backend = lambda f: [Detection(track_id=1,
+                                   rect=Rect(200, 150, 80, 200), conf=0.9)]
+    p, source = make_pipeline(lambda payload: results.append(payload),
+                              backend=backend)
+    p.start()
+    source.latest.put(np.zeros((H, W, 3), dtype=np.uint8))
+    time.sleep(0.05)
+    p.enter_manual()
+    manual_rect = p.manual.rect
+    p.stop()
+    assert results
+    assert manual_rect == results[-1].crop_rect  # 마지막 크롭을 이어받음

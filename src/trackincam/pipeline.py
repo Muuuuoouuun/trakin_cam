@@ -22,8 +22,9 @@ def crop_frame(frame: np.ndarray, rect: Rect,
     y = max(0, min(int(round(rect.y)), fh - 1))
     w = max(1, min(int(round(rect.w)), fw - x))
     h = max(1, min(int(round(rect.h)), fh - y))
-    return cv2.resize(frame[y:y + h, x:x + w], out_size,
-                      interpolation=cv2.INTER_LINEAR)
+    # 디지털 줌(업스케일)은 CUBIC이 선명, 축소는 AREA가 모아레 없이 깨끗
+    interp = cv2.INTER_CUBIC if out_size[0] > w else cv2.INTER_AREA
+    return cv2.resize(frame[y:y + h, x:x + w], out_size, interpolation=interp)
 
 
 @dataclass
@@ -64,6 +65,8 @@ class Pipeline(threading.Thread):
         self._running = False
         self._seq = -1
         self._frame_size: tuple[int, int] | None = None  # (w, h)
+        self._last_crop: Rect | None = None    # 워커가 마지막으로 산출한 크롭
+        self._pending_snap: Rect | None = None  # 수동 해제 시 워커가 적용할 스냅
 
     # --- sink 교체 (GUI 스레드에서 호출) ---
 
@@ -86,17 +89,18 @@ class Pipeline(threading.Thread):
     # --- 모드 전환 (GUI 스레드에서 호출) ---
 
     def enter_manual(self) -> None:
-        w, h = self._frame_size or (1280, 720)
-        aspect = self.out_size[0] / self.out_size[1]
-        start = self.engine.update(None, w, h, time.monotonic()) \
-            if self._frame_size else full_frame_rect(w, h, aspect)
+        # 엔진은 워커 스레드 전용 — 여기서는 마지막 크롭 캐시로만 시딩
         with self._lock:
+            w, h = self._frame_size or (1280, 720)
+            aspect = self.out_size[0] / self.out_size[1]
+            start = self._last_crop or full_frame_rect(w, h, aspect)
             self.manual = ManualPtz(start, w, h)
 
     def exit_manual(self) -> None:
+        # 부드러운 이어받기용 스냅은 워커가 다음 프레임에 적용 (엔진 접근 금지)
         with self._lock:
             if self.manual is not None:
-                self.engine.snap_to(self.manual.rect)  # 부드러운 이어받기
+                self._pending_snap = self.manual.rect
             self.manual = None
 
     def stop(self) -> None:
@@ -134,6 +138,11 @@ class Pipeline(threading.Thread):
 
         with self._lock:
             manual = self.manual
+            pending_snap = self._pending_snap
+            self._pending_snap = None
+        if pending_snap is not None:
+            self.engine.snap_to(pending_snap)  # 수동 → 자동 이어받기 (워커 전용)
+
         if manual is not None:
             crop = manual.rect
         elif self.tracking_enabled:
@@ -141,6 +150,7 @@ class Pipeline(threading.Thread):
         else:
             crop = full_frame_rect(fw, fh,
                                    self.out_size[0] / self.out_size[1])
+        self._last_crop = crop
 
         out = crop_frame(frame, crop, self.out_size)
         self._send_outputs(out)
