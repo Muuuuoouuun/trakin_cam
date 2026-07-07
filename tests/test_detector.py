@@ -1,4 +1,5 @@
 import os
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -40,6 +41,45 @@ def test_between_detections_returns_last_result():
     assert first == results[0]
     assert second == results[0]
     assert third == results[1]
+
+
+class _FakeTensor:
+    def __init__(self, data):
+        self._data = data
+
+    def tolist(self):
+        return self._data
+
+    def int(self):
+        return self
+
+
+class _FakeModel:
+    def __init__(self, xyxy=None, ids=None, conf=None):
+        boxes = SimpleNamespace(
+            xyxy=_FakeTensor(xyxy or []),
+            id=_FakeTensor(ids) if ids is not None else None,
+            conf=_FakeTensor(conf or []),
+        )
+        self._result = SimpleNamespace(boxes=boxes)
+
+    def track(self, frame, **kwargs):
+        return [self._result]
+
+
+def test_no_confirmed_tracks_returns_empty():
+    # ByteTrack은 첫 프레임들에서 boxes.id=None을 줌 — 빈 리스트로 처리돼야 함
+    d = PersonDetector(every_n=1)
+    d._model = _FakeModel(xyxy=[[0, 0, 10, 20]], ids=None, conf=[0.9])
+    assert d.process(FRAME) == []
+
+
+def test_xyxy_converted_to_xywh_rect():
+    d = PersonDetector(every_n=1)
+    d._model = _FakeModel(xyxy=[[100.0, 50.0, 220.0, 330.0]], ids=[7], conf=[0.8])
+    out = d.process(FRAME)
+    assert out == [Detection(track_id=7,
+                             rect=Rect(100.0, 50.0, 120.0, 280.0), conf=0.8)]
 
 
 @pytest.mark.skipif(not os.environ.get("TRACKINCAM_IT"),

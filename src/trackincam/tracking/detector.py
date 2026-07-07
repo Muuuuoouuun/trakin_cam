@@ -31,7 +31,8 @@ class PersonDetector:
             from ultralytics import YOLO  # 지연 로드 (import 비용 큼)
             self._model = YOLO(self.model_name)
         results = self._model.track(frame, persist=True,
-                                    classes=[PERSON_CLASS], verbose=False)
+                                    classes=[PERSON_CLASS], verbose=False,
+                                    tracker="bytetrack.yaml")
         boxes = results[0].boxes
         if boxes is None or boxes.id is None:
             return []
