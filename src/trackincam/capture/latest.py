@@ -20,7 +20,9 @@ class LatestFrame:
             timeout: float = 1.0) -> tuple[np.ndarray | None, int]:
         """last_seq 이후의 새 프레임을 기다려 (frame, seq) 반환. 없으면 (None, last_seq)."""
         with self._cond:
-            if self._seq == last_seq:
+            if self._seq == last_seq or self._frame is None:
+                # 새 프레임이 없으면 반드시 대기 — 빈 슬롯에서 즉시 반환하면
+                # 소비자 루프가 CPU를 태우는 바쁜 대기가 됨
                 self._cond.wait(timeout)
             if self._seq == last_seq or self._frame is None:
                 return None, last_seq

@@ -27,3 +27,13 @@ def test_empty_slot_times_out():
     slot = LatestFrame()
     frame, seq = slot.get(last_seq=-1, timeout=0.05)
     assert frame is None
+
+
+def test_empty_slot_get_blocks_until_timeout():
+    # 빈 슬롯에서 즉시 반환하면 소비자 루프가 바쁜 대기(CPU 스핀)에 빠짐
+    import time
+    slot = LatestFrame()
+    t0 = time.monotonic()
+    frame, _ = slot.get(last_seq=-1, timeout=0.2)
+    assert frame is None
+    assert time.monotonic() - t0 >= 0.15
