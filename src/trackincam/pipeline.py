@@ -171,12 +171,18 @@ class Pipeline(threading.Thread):
             try:
                 call()
             except Exception as e:
-                # 고장난 출력은 분리 (반복 예외 방지).
+                # 고장난 출력은 분리 후 해제 (반복 예외 + 리소스 누수 방지).
                 # 참고: 닫힌 VideoWriter의 write는 예외 없이 무시되므로
                 # 녹화 경로에서는 이 분기가 안 탈 수 있음 (해롭지 않음).
-                if sink is vcam:
-                    self.set_virtualcam(None)
-                else:
-                    self.set_recorder(None)
+                with self._lock:
+                    # GUI가 그 사이 새 sink로 교체했을 수 있으니 동일할 때만 분리
+                    if sink is self._virtualcam:
+                        self._virtualcam = None
+                    elif sink is self._recorder:
+                        self._recorder = None
+                try:
+                    sink.close()
+                except Exception:
+                    pass
                 if self.on_output_error:
                     self.on_output_error(name, str(e))

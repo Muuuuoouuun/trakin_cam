@@ -143,3 +143,29 @@ def test_enter_manual_seeds_from_last_crop():
     p.stop()
     assert results
     assert manual_rect == results[-1].crop_rect  # 마지막 크롭을 이어받음
+
+
+def test_failed_sink_is_detached_and_closed():
+    # 고장난 sink는 분리 + close (OBS 가상캠이 켜진 채 방치되는 누수 방지)
+    p, source = make_pipeline(lambda payload: None)
+
+    class BrokenCam:
+        def __init__(self):
+            self.closed = False
+
+        def send(self, frame):
+            raise RuntimeError("device gone")
+
+        def close(self):
+            self.closed = True
+
+    cam = BrokenCam()
+    errors = []
+    p.on_output_error = lambda name, msg: errors.append((name, msg))
+    p.set_virtualcam(cam)
+    p.start()
+    source.latest.put(np.zeros((H, W, 3), dtype=np.uint8))
+    time.sleep(0.1)
+    p.stop()
+    assert errors and errors[0][0] == "가상 카메라"
+    assert cam.closed

@@ -49,16 +49,21 @@ class ResultBridge(QtCore.QObject):
         super().__init__()
         self._lock = threading.Lock()
         self._result: PipelineResult | None = None
+        self._wake_pending = False  # 처리 안 된 wake가 있으면 재발신 안 함
 
     def push(self, result: PipelineResult) -> None:
-        """워커 스레드에서 호출 — 최신 결과만 유지."""
+        """워커 스레드에서 호출 — 최신 결과만 유지, wake는 미처리 시 1회만."""
         with self._lock:
             self._result = result
+            if self._wake_pending:
+                return  # GUI 정지 중 이벤트 큐 적체 방지
+            self._wake_pending = True
         self.wake.emit()
 
     def pop(self) -> PipelineResult | None:
         with self._lock:
             result, self._result = self._result, None
+            self._wake_pending = False
         return result
 
 

@@ -1,6 +1,7 @@
 """USB/내장 카메라 캡처. 전용 스레드로 읽어 LatestFrame에 유지."""
 import platform
 import threading
+import time
 
 import cv2
 
@@ -55,16 +56,27 @@ class UsbCamera:
         self._running = False
 
     def _run(self) -> None:
-        cap = cv2.VideoCapture(self.index, _default_backend())
+        # 같은 카메라를 재구성(해상도 변경 등)할 때 이전 스레드가 아직 장치를
+        # 물고 있을 수 있음 — 짧게 재시도 (특히 Windows DSHOW는 배타적)
+        cap = None
+        for attempt in range(5):
+            cap = cv2.VideoCapture(self.index, _default_backend())
+            if cap.isOpened():
+                break
+            cap.release()
+            cap = None
+            if not self._running:
+                return
+            time.sleep(0.3)
+        if cap is None:
+            self.status = "카메라를 열 수 없음"
+            return
         if self.width:
             cap.set(cv2.CAP_PROP_FRAME_WIDTH, self.width)
         if self.height:
             cap.set(cv2.CAP_PROP_FRAME_HEIGHT, self.height)
         if self.fps:
             cap.set(cv2.CAP_PROP_FPS, self.fps)
-        if not cap.isOpened():
-            self.status = "카메라를 열 수 없음"
-            return
         self.status = "연결됨"
         while self._running:
             ok, frame = cap.read()
