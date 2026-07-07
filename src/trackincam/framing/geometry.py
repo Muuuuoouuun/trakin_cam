@@ -22,6 +22,12 @@ class Rect:
         return self.x <= px <= self.x + self.w and self.y <= py <= self.y + self.h
 
 
+def is_degenerate(rect: Rect) -> bool:
+    """감지기가 낼 수 있는 비정상 bbox(0/음수 크기, NaN/inf) 여부."""
+    return (not all(math.isfinite(v) for v in (rect.x, rect.y, rect.w, rect.h))
+            or rect.w <= 0 or rect.h <= 0)
+
+
 def clamp_rect(x: float, y: float, w: float, h: float,
                frame_w: float, frame_h: float) -> Rect:
     """크기를 프레임 이내로 줄이고(종횡비 유지) 위치를 경계 안으로 민다."""
@@ -45,8 +51,7 @@ def crop_for_target(target: Rect, frame_w: float, frame_h: float,
 
     비정상 bbox(0/음수 크기, NaN/inf)는 전체 프레임으로 폴백.
     """
-    if (not all(math.isfinite(v) for v in (target.x, target.y, target.w, target.h))
-            or target.w <= 0 or target.h <= 0):
+    if is_degenerate(target):
         return full_frame_rect(frame_w, frame_h, aspect)
     w = target.w * margin
     h = target.h * margin

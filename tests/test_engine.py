@@ -69,3 +69,16 @@ def test_handoff_from_manual_smooths_from_given_rect():
     # 수동 위치에서 출발해 대상 쪽으로 일부만 이동 (스냅 아님)
     assert out.x > manual_rect.x
     assert out.cx < target.cx
+
+
+def test_degenerate_target_treated_as_lost():
+    # 비정상 bbox(감지기 노이즈)는 '봤다'가 아니라 '소실'로 취급해야 한다.
+    # (아니면 2초 홀드를 건너뛰고 일반 속도로 와이드 줌아웃하는 화면 튐 발생)
+    e = make_engine(hold_sec=2.0)
+    target = Rect(900, 400, 120, 280)
+    held = e.update(target, FRAME_W, FRAME_H, now=0.0)
+    bad = Rect(900, 400, 120, 0)
+    out = e.update(bad, FRAME_W, FRAME_H, now=1.0)   # hold 이내 → 자리 유지
+    assert out == held
+    out2 = e.update(bad, FRAME_W, FRAME_H, now=5.0)  # hold 초과 → 와이드 복귀 시작
+    assert out2 != held

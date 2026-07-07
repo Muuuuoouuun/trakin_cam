@@ -68,3 +68,11 @@ def test_degenerate_target_falls_back_to_full_frame():
         crop = crop_for_target(bad, FRAME_W, FRAME_H, ASPECT, margin=1.5,
                                offset_x=0.0, offset_y=0.0)
         assert crop == wide
+
+
+def test_is_degenerate():
+    from trackincam.framing.geometry import is_degenerate
+    assert not is_degenerate(Rect(0, 0, 10, 10))
+    assert is_degenerate(Rect(0, 0, 0, 10))
+    assert is_degenerate(Rect(0, 0, 10, -1))
+    assert is_degenerate(Rect(0, 0, float("nan"), 10))

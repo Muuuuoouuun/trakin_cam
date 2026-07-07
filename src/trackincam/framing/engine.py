@@ -1,7 +1,8 @@
 """자동 프레이밍 엔진: 크롭 계산 + 스무딩 + 대상 소실 정책."""
 from dataclasses import dataclass
 
-from trackincam.framing.geometry import Rect, crop_for_target, full_frame_rect
+from trackincam.framing.geometry import (Rect, crop_for_target,
+                                          full_frame_rect, is_degenerate)
 from trackincam.framing.smoothing import Smoother
 
 
@@ -34,6 +35,9 @@ class FramingEngine:
         p = self.params
         self._smoother.alpha = p.alpha
         self._smoother.dead_zone = p.dead_zone
+
+        if target is not None and is_degenerate(target):
+            target = None  # 비정상 bbox는 소실로 취급 (홀드/와이드 정책 적용)
 
         if target is not None:
             self._last_seen = now
