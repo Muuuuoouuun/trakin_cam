@@ -7,3 +7,4 @@ dist/
 *.pt
 recordings/
 .DS_Store
+.pytest_cache/
