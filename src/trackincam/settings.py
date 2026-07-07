@@ -42,5 +42,7 @@ class AppSettings:
             raw = json.loads(path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             return cls()
+        if not isinstance(raw, dict):
+            return cls()  # JSON은 유효하지만 형태가 다름 (예: 리스트) → 기본값
         known = {f.name for f in dataclasses.fields(cls)}
         return cls(**{k: v for k, v in raw.items() if k in known})

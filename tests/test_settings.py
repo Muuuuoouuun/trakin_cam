@@ -27,3 +27,9 @@ def test_load_ignores_unknown_keys(tmp_path):
     path.write_text('{"margin": 1.8, "removed_option": true}', encoding="utf-8")
     loaded = AppSettings.load(path)
     assert loaded.margin == 1.8  # 알려진 키만 반영
+
+
+def test_load_wrong_shape_json_returns_defaults(tmp_path):
+    path = tmp_path / "settings.json"
+    path.write_text("[1, 2]", encoding="utf-8")  # 유효한 JSON이지만 dict가 아님
+    assert AppSettings.load(path) == AppSettings()
