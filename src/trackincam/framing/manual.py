@@ -1,4 +1,6 @@
 """수동 PTZ: 사용자 입력(드래그/휠)으로 크롭 사각형 직접 제어."""
+import math
+
 from trackincam.framing.geometry import Rect, clamp_rect
 
 
@@ -24,6 +26,8 @@ class ManualPtz:
              anchor_x: float | None = None,
              anchor_y: float | None = None) -> Rect:
         """factor > 1 = 확대(크롭 축소), factor < 1 = 축소(와이드)."""
+        if factor <= 0 or not math.isfinite(factor):
+            return self._rect  # GUI 스레드에서 호출되므로 예외 대신 무시
         r = self._rect
         aspect = r.w / r.h
         new_w = r.w / factor

@@ -57,3 +57,30 @@ def test_zoom_in_respects_min_size():
     for _ in range(200):
         ptz.zoom(2.0)
     assert ptz.rect.w >= ManualPtz.MIN_W - 1e-6
+
+
+def test_zoom_noop_on_frame_smaller_than_min_width():
+    ptz = ManualPtz(Rect(0, 0, 120, 90), 120.0, 90.0)  # 프레임이 MIN_W보다 작음
+    before = ptz.rect
+    for _ in range(5):
+        ptz.zoom(2.0)
+        ptz.zoom(0.5)
+    after = ptz.rect
+    assert after.w <= 120.0 + 1e-6 and after.h <= 90.0 + 1e-6
+    assert abs(after.w / after.h - before.w / before.h) < 1e-6
+
+
+def test_zoom_anchor_outside_crop_stays_valid():
+    ptz = make_ptz()  # 크롭 (640,360,640,360)
+    ptz.zoom(1.5, anchor_x=10.0, anchor_y=10.0)   # 크롭 밖(프레임 안) 앵커
+    r = ptz.rect
+    assert r.x >= 0 and r.y >= 0
+    assert r.x + r.w <= FRAME_W + 1e-6 and r.y + r.h <= FRAME_H + 1e-6
+    assert abs(r.w / r.h - 16 / 9) < 1e-6
+
+
+def test_zoom_invalid_factor_is_noop():
+    ptz = make_ptz()
+    before = ptz.rect
+    for bad in (0.0, -1.0, float("inf"), float("nan")):
+        assert ptz.zoom(bad) == before
