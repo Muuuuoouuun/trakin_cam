@@ -38,6 +38,8 @@ def test_crop_never_larger_than_frame():
                            offset_x=0.0, offset_y=0.0)
     assert crop.w <= FRAME_W + 1e-6
     assert crop.h <= FRAME_H + 1e-6
+    # 축소 경로에서도 종횡비 유지
+    assert abs(crop.w / crop.h - ASPECT) < 1e-6
 
 
 def test_offset_shifts_center():
@@ -53,3 +55,16 @@ def test_full_frame_rect_matches_aspect():
     r = full_frame_rect(FRAME_W, FRAME_H, ASPECT)
     assert abs(r.w / r.h - ASPECT) < 1e-6
     assert r.w <= FRAME_W and r.h <= FRAME_H
+    # 16:9 프레임에 16:9 종횡비 → 가로가 꽉 차고 중앙 배치
+    assert r.w == FRAME_W
+    assert abs(r.cx - FRAME_W / 2) < 1e-6
+
+
+def test_degenerate_target_falls_back_to_full_frame():
+    wide = full_frame_rect(FRAME_W, FRAME_H, ASPECT)
+    zero_h = Rect(900, 400, 120, 0)
+    nan_w = Rect(900, 400, float("nan"), 280)
+    for bad in (zero_h, nan_w):
+        crop = crop_for_target(bad, FRAME_W, FRAME_H, ASPECT, margin=1.5,
+                               offset_x=0.0, offset_y=0.0)
+        assert crop == wide

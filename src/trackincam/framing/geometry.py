@@ -1,4 +1,5 @@
 """크롭 사각형 계산 — 순수 함수만. 상태/스무딩 없음."""
+import math
 from dataclasses import dataclass
 
 
@@ -41,7 +42,12 @@ def crop_for_target(target: Rect, frame_w: float, frame_h: float,
 
     margin: 대상 대비 크롭 배율 (1.0 = 꽉 참, 1.5 = 50% 여백)
     offset_x/y: 크롭 크기 대비 중심 이동 비율 (-0.5 ~ 0.5)
+
+    비정상 bbox(0/음수 크기, NaN/inf)는 전체 프레임으로 폴백.
     """
+    if (not all(math.isfinite(v) for v in (target.x, target.y, target.w, target.h))
+            or target.w <= 0 or target.h <= 0):
+        return full_frame_rect(frame_w, frame_h, aspect)
     w = target.w * margin
     h = target.h * margin
     if w / h < aspect:
